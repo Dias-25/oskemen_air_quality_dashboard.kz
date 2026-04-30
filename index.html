@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oskemen Air — Мониторинг качества воздуха</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0f1f3d;--navy2:#162847;--navy3:#1e3460;
+  --blue:#1a6fc4;--blue2:#2196F3;
+  --red:#e53935;--orange:#fb8c00;--green:#2e7d32;--lgreen:#43a047;
+  --yellow:#f9a825;--purple:#6a1b9a;
+  --text:#1a2744;--muted:#5a6a8a;--border:#dde3f0;
+  --card:#ffffff;--bg:#f0f4fb;
+}
+html,body{height:100%;font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text)}
+.shell{display:flex;height:100vh;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{width:210px;flex-shrink:0;background:var(--navy);display:flex;flex-direction:column;overflow:hidden}
+.sb-logo{padding:18px 16px 10px;border-bottom:1px solid rgba(255,255,255,.1)}
+.sb-logo .brand{color:#fff;font-size:16px;font-weight:700;letter-spacing:-.3px}
+.sb-logo .brand em{color:#4fc3f7;font-style:normal}
+.sb-station{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:10px}
+.sb-station-icon{width:34px;height:34px;background:var(--blue);border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sb-station p{color:#fff;font-size:12px;font-weight:600}
+.sb-station small{color:#8bacc8;font-size:11px}
+.sb-nav{flex:1;padding:10px 0}
+.sb-item{display:flex;align-items:center;gap:10px;padding:11px 16px;cursor:pointer;color:#8bacc8;font-size:13px;font-weight:500;border-left:3px solid transparent;transition:all .18s;user-select:none}
+.sb-item:hover{background:rgba(255,255,255,.07);color:#fff}
+.sb-item.active{background:rgba(255,255,255,.1);color:#fff;border-left-color:#4fc3f7}
+.sb-item svg{flex-shrink:0;opacity:.7}
+.sb-item.active svg{opacity:1}
+.sb-footer{padding:14px}
+.dl-btn{width:100%;background:var(--blue);color:#fff;border:none;border-radius:9px;padding:10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.dl-btn:hover{background:#1565c0}
+
+/* MAIN */
+.main{flex:1;overflow-y:auto;background:var(--bg)}
+.page{display:none;padding:22px;min-height:100%}
+.page.active{display:block}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px}
+.topbar h1{font-size:20px;font-weight:700;color:var(--text)}
+.topbar-sub{font-size:12px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:6px}
+.live-pill{display:inline-flex;align-items:center;gap:5px;background:#ffebee;color:#c62828;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:600}
+.live-dot{width:7px;height:7px;background:#f44336;border-radius:50%;animation:blink 1.4s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* BADGES */
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.4px}
+.b-red{background:#ffebee;color:#b71c1c}
+.b-orange{background:#fff3e0;color:#bf360c}
+.b-green{background:#e8f5e9;color:#1b5e20}
+.b-blue{background:#e3f2fd;color:#0d47a1}
+.b-yellow{background:#fffde7;color:#f57f17}
+.b-purple{background:#f3e5f5;color:#4a148c}
+
+/* ALERT BANNER */
+.alert-banner{background:#ffebee;border:1.5px solid #ffcdd2;border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;margin-bottom:16px;font-size:13px;color:#b71c1c;font-weight:500}
+.alert-icon{width:34px;height:34px;background:#f44336;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* CARDS */
+.card{background:#fff;border:1px solid var(--border);border-radius:13px;padding:16px}
+
+/* STATUS CARD */
+.status-card{background:var(--navy);border-radius:14px;padding:20px;color:#fff;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;min-height:220px}
+.status-card::after{content:'';position:absolute;right:-30px;bottom:-30px;width:140px;height:140px;border:22px solid rgba(255,255,255,.04);border-radius:50%}
+.status-lbl{font-size:10px;letter-spacing:1.2px;color:#7faabf;text-transform:uppercase}
+.status-txt{font-size:24px;font-weight:700;line-height:1.1}
+.status-desc{font-size:11px;color:#8bacc8;line-height:1.5;max-width:155px}
+.aqi-ring-wrap{position:relative;width:100px;height:100px;margin:4px auto 0}
+.aqi-ring-wrap svg{width:100px;height:100px;transform:rotate(-90deg)}
+.aqi-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.aqi-num{font-size:26px;font-weight:700;color:#fff;line-height:1;font-family:'JetBrains Mono',monospace}
+.aqi-sub{font-size:9px;color:#8bacc8;letter-spacing:.8px;margin-top:2px}
+.trend-txt{font-size:11px;color:#4fc3f7;margin-top:4px}
+
+/* POLLUTANT */
+.poll-card{background:#fff;border:1px solid var(--border);border-radius:13px;padding:14px}
+.poll-val{font-size:28px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1.1;margin:4px 0 2px}
+.poll-unit{font-size:11px;color:var(--muted)}
+.progress-wrap{height:5px;background:#eef1f8;border-radius:3px;margin-top:10px;overflow:hidden}
+.progress-bar{height:5px;border-radius:3px;transition:width 1s}
+.who-note{font-size:10px;color:var(--muted);margin-top:4px}
+
+/* MINI PILLS GRID */
+.mini-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mini-item{background:#f7f9fd;border:1px solid var(--border);border-radius:9px;padding:8px 10px}
+.mini-item .lbl{font-size:10px;color:var(--muted);margin-bottom:3px}
+.mini-item .val{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.mini-item .unit{font-size:9px;color:var(--muted)}
+
+/* RECS */
+.rec-grid{display:flex;gap:8px;flex-wrap:wrap}
+.rec-card{background:#fff;border:1px solid var(--border);border-radius:11px;padding:10px 14px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--text);flex:1;min-width:90px;text-align:center}
+.rec-ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
+
+/* GRID LAYOUTS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.col-main{display:grid;grid-template-columns:290px 1fr;gap:14px}
+
+/* FORECAST */
+.fc-item{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f0f3fa}
+.fc-item:last-child{border-bottom:none}
+.fc-day{font-size:12px;font-weight:600}
+.fc-weather{font-size:11px;color:var(--muted)}
+.fc-num{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace}
+
+/* MAP */
+.map-wrap{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.map-area{position:relative;min-height:380px;background:linear-gradient(135deg,#c9dfe8 0%,#b8d3df 25%,#d4c9b8 50%,#cdd4b8 70%,#b8cad2 100%)}
+.map-overlay{position:absolute;z-index:5}
+.wind-box{top:14px;left:14px;background:rgba(255,255,255,.95);border-radius:10px;padding:10px 14px;font-size:11px;border:1px solid rgba(0,0,0,.08)}
+.map-legend{bottom:14px;left:14px;background:rgba(255,255,255,.95);border-radius:9px;padding:8px 12px;font-size:11px;border:1px solid rgba(0,0,0,.08)}
+.map-controls-box{right:14px;bottom:14px;display:flex;flex-direction:column;gap:4px}
+.map-ctrl-btn{width:32px;height:32px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;font-weight:700;color:var(--text);user-select:none}
+.station-dot{position:absolute;z-index:8}
+.dot-inner{width:14px;height:14px;border-radius:50%;border:3px solid #fff;position:relative}
+.dot-inner::after{content:'';position:absolute;width:32px;height:32px;border-radius:50%;border:2px solid;top:-12px;left:-12px;animation:ping 2s infinite}
+@keyframes ping{0%{transform:scale(.7);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.dot-red{background:#f44336;box-shadow:0 0 8px rgba(244,67,54,.5)}
+.dot-red::after{border-color:rgba(244,67,54,.4)}
+.dot-orange{background:#fb8c00;box-shadow:0 0 8px rgba(251,140,0,.5)}
+.dot-orange::after{border-color:rgba(251,140,0,.4)}
+.dot-green{background:#43a047;box-shadow:0 0 8px rgba(67,160,71,.5)}
+.dot-green::after{border-color:rgba(67,160,71,.4)}
+
+/* STATION LIST */
+.st-item{background:#fff;border:1px solid var(--border);border-radius:11px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.st-dot-sm{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.st-name{font-size:13px;font-weight:600}
+.st-loc{font-size:11px;color:var(--muted)}
+.st-aqi-big{font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace}
+
+/* HISTORY */
+.hist-tabs{display:flex;gap:6px;margin-bottom:14px}
+.h-tab{padding:6px 16px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:#fff;color:var(--muted);font-family:inherit}
+.h-tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.pt-table{background:#fff;border:1px solid var(--border);border-radius:13px;overflow:hidden}
+.pt-row{display:grid;grid-template-columns:140px 1fr 90px 90px 80px;padding:10px 16px;border-bottom:1px solid #f0f3fa;align-items:center;font-size:12px}
+.pt-row:last-child{border-bottom:none}
+.pt-hdr{background:#f7f9fd;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.bar-wrap2{height:6px;background:#eef1f8;border-radius:3px;overflow:hidden}
+.bar2{height:6px;border-radius:3px}
+
+/* HEALTH */
+.risk-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f5f7fc;font-size:12px}
+.risk-item:last-child{border-bottom:none}
+.risk-lbl{width:75px;font-weight:700;font-size:11px}
+.risk-bar{flex:1;height:6px;background:#eef1f8;border-radius:3px;overflow:hidden}
+.risk-fill{height:6px;border-radius:3px}
+
+/* EMISSION LOG */
+.elog{background:#fff;border:1px solid var(--border);border-radius:13px;overflow:hidden}
+.elog-hdr{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+.elog-item{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #f5f7fc;font-size:12px}
+.elog-item:last-child{border-bottom:none}
+.elog-time{color:var(--muted);width:110px;flex-shrink:0;font-size:11px}
+.elog-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.elog-delta{font-weight:700;font-size:11px;margin-left:auto}
+
+/* EMISSION OVERLAY */
+#emOverlay{display:none;position:fixed;inset:0;background:rgba(198,40,40,.88);z-index:9999;align-items:center;justify-content:center;flex-direction:column;color:#fff;text-align:center;backdrop-filter:blur(4px)}
+#emOverlay.show{display:flex;animation:flashIn .25s}
+@keyframes flashIn{from{opacity:0}to{opacity:1}}
+.overlay-close{margin-top:22px;background:#fff;color:#b71c1c;border:none;border-radius:9px;padding:10px 26px;cursor:pointer;font-weight:700;font-size:13px;font-family:inherit}
+
+/* SCROLLBAR */
+.main::-webkit-scrollbar{width:6px}
+.main::-webkit-scrollbar-track{background:transparent}
+.main::-webkit-scrollbar-thumb{background:#c8d4e8;border-radius:3px}
+
+@media(max-width:768px){
+  .sidebar{width:60px}
+  .sb-logo .brand,.sb-station p,.sb-station small,.sb-item span,.sb-footer .dl-btn span{display:none}
+  .sb-item{justify-content:center;padding:12px}
+  .sb-item svg{opacity:1}
+  .col-main{grid-template-columns:1fr}
+  .g4{grid-template-columns:repeat(2,1fr)}
+  .mini-grid{grid-template-columns:repeat(2,1fr)}
+  .pt-row{grid-template-columns:100px 1fr 60px 60px 55px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-logo">
+      <div class="brand"><em>Oskemen</em> Air</div>
+    </div>
+    <div class="sb-station">
+      <div class="sb-station-icon">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#4fc3f7"/></svg>
+      </div>
+      <div>
+        <p>Oskemen Central</p>
+        <small>Kazakhstan</small>
+      </div>
+    </div>
+    <nav class="sb-nav">
+      <div class="sb-item active" onclick="showPage('dashboard',this)">
+        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="2"/><rect x="13" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="2"/><rect x="13" y="13" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="2"/></svg>
+        <span>Dashboard</span>
+      </div>
+      <div class="sb-item" onclick="showPage('map',this)">
+        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path d="M9 3L3 6v15l6-3 6 3 6-3V3l-6 3-6-3z" stroke="currentColor" stroke-width="2"/><path d="M9 3v15M15 6v15" stroke="currentColor" stroke-width="2"/></svg>
+        <span>Map View</span>
+      </div>
+      <div class="sb-item" onclick="showPage('history',this)">
+        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Historical Data</span>
+      </div>
+      <div class="sb-item" onclick="showPage('health',this)">
+        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path d="M12 21C12 21 3 13.5 3 8a5 5 0 0110 0 5 5 0 0110 0c0 5.5-9 13-9 13z" stroke="currentColor" stroke-width="2"/></svg>
+        <span>Health Alerts</span>
+      </div>
+    </nav>
+    <div class="sb-footer">
+      <button class="dl-btn" onclick="alert('Отчёт скачан!')"><span>⬇ Download Report</span></button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- ===== DASHBOARD ===== -->
+    <div id="page-dashboard" class="page active">
+      <div class="topbar">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <div class="live-pill"><div class="live-dot"></div>Real-time monitoring</div>
+          </div>
+          <h1>Oskemen Central Station</h1>
+          <div class="topbar-sub">📍 East Kazakhstan Region, 070000</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Last updated</div>
+          <div id="last-time" style="font-size:13px;font-weight:600;font-family:'JetBrains Mono',monospace"></div>
+        </div>
+      </div>
+
+      <div id="alert-area"></div>
+
+      <!-- STATUS + POLLUTANTS -->
+      <div class="col-main" style="margin-bottom:12px">
+        <div class="status-card">
+          <div class="status-lbl">Current Status</div>
+          <div id="status-txt" class="status-txt">Unhealthy</div>
+          <div id="status-desc" class="status-desc">Sensitive groups may experience health effects.</div>
+          <div class="aqi-ring-wrap">
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>
+              <circle id="aqi-arc" cx="50" cy="50" r="42" fill="none" stroke="#f44336" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="70"/>
+            </svg>
+            <div class="aqi-center">
+              <div class="aqi-num" id="aqi-val">158</div>
+              <div class="aqi-sub">AQI INDEX</div>
+            </div>
+          </div>
+          <div class="trend-txt" id="trend-txt">↑ +12% from yesterday</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="g2">
+            <div class="poll-card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:11px;color:var(--muted)">Primary Pollutant</span>
+                <span class="badge b-red">Critical</span>
+              </div>
+              <div style="font-size:13px;font-weight:700;margin-top:4px">PM2.5</div>
+              <div class="poll-val"><span id="pm25-val">68.4</span></div>
+              <div class="poll-unit">мкг/м³</div>
+              <div class="progress-wrap"><div id="pm25-bar" class="progress-bar" style="width:68%;background:#f44336"></div></div>
+              <div class="who-note">WHO limit: 15 мкг/м³</div>
+            </div>
+            <div class="poll-card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:11px;color:var(--muted)">Secondary Pollutant</span>
+                <span class="badge b-orange">Moderate</span>
+              </div>
+              <div style="font-size:13px;font-weight:700;margin-top:4px">PM10</div>
+              <div class="poll-val"><span id="pm10-val">112.1</span></div>
+              <div class="poll-unit">мкг/м³</div>
+              <div class="progress-wrap"><div id="pm10-bar" class="progress-bar" style="width:55%;background:#fb8c00"></div></div>
+              <div class="who-note">WHO limit: 45 мкг/м³</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="g4">
+              <div><div style="font-size:10px;color:var(--muted)">CO</div><div style="font-size:17px;font-weight:700;font-family:'JetBrains Mono',monospace" id="co-val">0.8</div><div style="font-size:9px;color:var(--muted)">мг/м³</div></div>
+              <div><div style="font-size:10px;color:var(--muted)">NO₂</div><div style="font-size:17px;font-weight:700;font-family:'JetBrains Mono',monospace" id="no2-val">14.2</div><div style="font-size:9px;color:var(--muted)">мкг/м³</div></div>
+              <div><div style="font-size:10px;color:var(--muted)">SO₂</div><div style="font-size:17px;font-weight:700;font-family:'JetBrains Mono',monospace" id="so2-val">6.5</div><div style="font-size:9px;color:var(--muted)">мкг/м³</div></div>
+              <div><div style="font-size:10px;color:var(--muted)">O₃</div><div style="font-size:17px;font-weight:700;font-family:'JetBrains Mono',monospace" id="o3-val">34.9</div><div style="font-size:9px;color:var(--muted)">мкг/м³</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HEALTH RECS -->
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--muted);text-transform:uppercase;margin-bottom:10px">Health Recommendations</div>
+        <div class="rec-grid" id="rec-cards"></div>
+      </div>
+
+      <!-- ADDITIONAL POLLUTANTS -->
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--muted);text-transform:uppercase;margin-bottom:10px">Дополнительные загрязнители</div>
+        <div class="mini-grid">
+          <div class="mini-item"><div class="lbl">Zn (Цинк)</div><div class="val" id="zn-val">2.3</div><div class="unit">мкг/м³</div></div>
+          <div class="mini-item"><div class="lbl">Pb (Свинец)</div><div class="val" id="pb-val">0.40</div><div class="unit">мкг/м³</div></div>
+          <div class="mini-item"><div class="lbl">NH₃ (Аммиак)</div><div class="val" id="nh3-val">12.1</div><div class="unit">мкг/м³</div></div>
+          <div class="mini-item"><div class="lbl">H₂S (Сероводород)</div><div class="val" id="h2s-val">3.8</div><div class="unit">мкг/м³</div></div>
+        </div>
+      </div>
+
+      <!-- CHART + FORECAST -->
+      <div class="g2">
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;margin-bottom:2px">24h Historical Trends</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Hourly AQI fluctuations</div>
+          <div style="position:relative;height:170px"><canvas id="histChart" aria-label="AQI за 24 часа"></canvas></div>
+        </div>
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;margin-bottom:12px">7-Day Forecast</div>
+          <div id="fc-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== MAP ===== -->
+    <div id="page-map" class="page">
+      <div class="topbar">
+        <div>
+          <h1>Map View</h1>
+          <div class="topbar-sub">📍 Усть-Каменогорск — мониторинговые станции</div>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <div class="map-area">
+          <!-- SVG map -->
+          <svg width="100%" height="380" viewBox="0 0 800 380" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0">
+            <rect width="800" height="380" fill="#c8dfe8"/>
+            <!-- blocks -->
+            <rect x="200" y="100" width="70" height="45" rx="4" fill="#d4c9b0" opacity=".7"/>
+            <rect x="290" y="110" width="55" height="38" rx="4" fill="#ccc2a8" opacity=".7"/>
+            <rect x="370" y="95" width="80" height="55" rx="4" fill="#d4c9b0" opacity=".7"/>
+            <rect x="180" y="165" width="90" height="48" rx="4" fill="#ccc2a8" opacity=".6"/>
+            <rect x="295" y="170" width="60" height="42" rx="4" fill="#d0c8b0" opacity=".6"/>
+            <rect x="410" y="160" width="70" height="48" rx="4" fill="#ccc2a8" opacity=".6"/>
+            <rect x="500" y="105" width="65" height="40" rx="4" fill="#d4c9b0" opacity=".6"/>
+            <rect x="510" y="160" width="75" height="45" rx="4" fill="#ccc2a8" opacity=".55"/>
+            <!-- roads -->
+            <path d="M0 190 Q200 170 400 190 Q600 210 800 190" stroke="#fff" stroke-width="3.5" fill="none" opacity=".6"/>
+            <path d="M400 0 Q390 95 400 190 Q410 285 400 380" stroke="#fff" stroke-width="3.5" fill="none" opacity=".6"/>
+            <path d="M0 110 Q220 95 440 115 Q620 130 800 115" stroke="#e8e0cc" stroke-width="1.5" fill="none" opacity=".6"/>
+            <path d="M0 265 Q220 280 440 260 Q620 245 800 265" stroke="#e8e0cc" stroke-width="1.5" fill="none" opacity=".6"/>
+            <!-- Irtysh river -->
+            <path d="M0 315 Q120 295 230 320 Q340 348 480 330 Q600 315 800 328" stroke="#7ec8e3" stroke-width="10" fill="none" opacity=".7"/>
+            <path d="M0 323 Q120 303 230 328 Q340 356 480 338 Q600 323 800 336" stroke="#a8ddef" stroke-width="5" fill="none" opacity=".4"/>
+            <!-- city label -->
+            <text x="400" y="248" font-family="Space Grotesk,sans-serif" font-size="14" font-weight="700" fill="#5a4a28" text-anchor="middle" opacity=".85">Oskemen / Өскемен</text>
+            <text x="400" y="265" font-family="Space Grotesk,sans-serif" font-size="10" fill="#7a6a48" text-anchor="middle" opacity=".7">Ертіс (Иртыш)</text>
+          </svg>
+
+          <!-- Wind box -->
+          <div class="map-overlay wind-box" style="top:14px;left:14px">
+            <div style="font-size:11px;font-weight:700;color:#1a2744;margin-bottom:6px">🌬 Live Flow Dynamics</div>
+            <div style="font-size:10px;color:#5a6a8a;margin-bottom:6px">Oskemen Metropolitan Area</div>
+            <div style="display:flex;gap:20px">
+              <div><div style="font-size:10px;color:#5a6a8a">Wind Speed</div><div style="font-size:15px;font-weight:700">4.2 km/h</div></div>
+              <div><div style="font-size:10px;color:#5a6a8a">Direction</div><div style="font-size:15px;font-weight:700">NW</div></div>
+            </div>
+          </div>
+
+          <!-- Station dots -->
+          <div class="station-dot" style="top:45%;left:50%;transform:translate(-50%,-50%)">
+            <div class="dot-inner dot-red"></div>
+          </div>
+          <div class="station-dot" style="top:38%;left:28%;transform:translate(-50%,-50%)">
+            <div class="dot-inner dot-orange"></div>
+          </div>
+          <div class="station-dot" style="top:55%;left:68%;transform:translate(-50%,-50%)">
+            <div class="dot-inner dot-green"></div>
+          </div>
+
+          <!-- Legend -->
+          <div class="map-overlay map-legend" style="bottom:14px;left:14px">
+            <div style="font-weight:700;margin-bottom:5px;font-size:11px">Уровень AQI</div>
+            <div style="display:flex;gap:10px;font-size:11px">
+              <span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;background:#f44336;border-radius:50%;display:inline-block"></span>Вредный</span>
+              <span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;background:#fb8c00;border-radius:50%;display:inline-block"></span>Умеренный</span>
+              <span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;background:#43a047;border-radius:50%;display:inline-block"></span>Хороший</span>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="map-overlay map-controls-box" style="right:14px;bottom:14px">
+            <div class="map-ctrl-btn">+</div>
+            <div class="map-ctrl-btn">−</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px">Мониторинговые станции</div>
+      <div class="st-item">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="st-dot-sm" style="background:#f44336"></div>
+          <div><div class="st-name">Oskemen Central</div><div class="st-loc">Центральный район</div></div>
+        </div>
+        <div style="text-align:right">
+          <div class="st-aqi-big" style="color:#f44336" id="map-aqi1">158</div>
+          <span class="badge b-red">Вредный</span>
+        </div>
+      </div>
+      <div class="st-item">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="st-dot-sm" style="background:#fb8c00"></div>
+          <div><div class="st-name">Промышленная зона</div><div class="st-loc">Западный район</div></div>
+        </div>
+        <div style="text-align:right">
+          <div class="st-aqi-big" style="color:#fb8c00">112</div>
+          <span class="badge b-orange">Умеренный</span>
+        </div>
+      </div>
+      <div class="st-item">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="st-dot-sm" style="background:#43a047"></div>
+          <div><div class="st-name">Аблакетка</div><div class="st-loc">Восточный район</div></div>
+        </div>
+        <div style="text-align:right">
+          <div class="st-aqi-big" style="color:#43a047">42</div>
+          <span class="badge b-green">Хороший</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== HISTORY ===== -->
+    <div id="page-history" class="page">
+      <div class="topbar"><h1>Historical Data</h1></div>
+      <div class="hist-tabs">
+        <div class="h-tab active" onclick="switchTab(this)">Hourly</div>
+        <div class="h-tab" onclick="switchTab(this)">Weekly</div>
+        <div class="h-tab" onclick="switchTab(this)">Monthly</div>
+      </div>
+      <div class="card" style="margin-bottom:14px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:2px">24h Historical Trends</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Hourly AQI fluctuations over the last day</div>
+        <div style="position:relative;height:220px"><canvas id="histChart2" aria-label="24h AQI тренд"></canvas></div>
+      </div>
+      <div class="pt-table">
+        <div class="pt-row pt-hdr"><div>Загрязнитель</div><div>Уровень</div><div>Текущий</div><div>Макс/день</div><div>Статус</div></div>
+        <div class="pt-row"><div style="font-weight:600">PM2.5</div><div><div class="bar-wrap2"><div class="bar2" style="width:68%;background:#f44336"></div></div></div><div id="h-pm25">68.4 мкг</div><div>82.1 мкг</div><div><span class="badge b-red">Крит.</span></div></div>
+        <div class="pt-row"><div style="font-weight:600">PM10</div><div><div class="bar-wrap2"><div class="bar2" style="width:55%;background:#fb8c00"></div></div></div><div id="h-pm10">112.1 мкг</div><div>140.5 мкг</div><div><span class="badge b-orange">Умер.</span></div></div>
+        <div class="pt-row"><div style="font-weight:600">NO₂</div><div><div class="bar-wrap2"><div class="bar2" style="width:28%;background:#1976d2"></div></div></div><div>14.2 мкг</div><div>18.7 мкг</div><div><span class="badge b-green">Норма</span></div></div>
+        <div class="pt-row"><div style="font-weight:600">SO₂</div><div><div class="bar-wrap2"><div class="bar2" style="width:18%;background:#8e24aa"></div></div></div><div>6.5 мкг</div><div>9.1 мкг</div><div><span class="badge b-green">Норма</span></div></div>
+        <div class="pt-row"><div style="font-weight:600">Zn (Цинк)</div><div><div class="bar-wrap2"><div class="bar2" style="width:23%;background:#fb8c00"></div></div></div><div>2.3 мкг</div><div>4.0 мкг</div><div><span class="badge b-orange">Умер.</span></div></div>
+        <div class="pt-row"><div style="font-weight:600">Pb (Свинец)</div><div><div class="bar-wrap2"><div class="bar2" style="width:12%;background:#43a047"></div></div></div><div>0.4 мкг</div><div>0.6 мкг</div><div><span class="badge b-green">Норма</span></div></div>
+        <div class="pt-row"><div style="font-weight:600">NH₃</div><div><div class="bar-wrap2"><div class="bar2" style="width:30%;background:#fb8c00"></div></div></div><div>12.1 мкг</div><div>15.4 мкг</div><div><span class="badge b-orange">Умер.</span></div></div>
+        <div class="pt-row"><div style="font-weight:600">H₂S</div><div><div class="bar-wrap2"><div class="bar2" style="width:15%;background:#43a047"></div></div></div><div>3.8 мкг</div><div>5.2 мкг</div><div><span class="badge b-green">Норма</span></div></div>
+      </div>
+    </div>
+
+    <!-- ===== HEALTH ===== -->
+    <div id="page-health" class="page">
+      <div class="topbar"><h1>Health Alerts</h1></div>
+      <div class="alert-banner">
+        <div class="alert-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 20h20L12 2z" stroke="#fff" stroke-width="2.2"/><path d="M12 9v5M12 16v1" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div>
+        <div>
+          <div style="font-weight:700;font-size:13px">🚨 Наденьте маску при выходе на улицу</div>
+          <div style="font-size:12px;margin-top:2px" id="health-aqi-note">AQI 158 — Вредный уровень. Ограничьте время пребывания на улице.</div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px">Риски по группам населения</div>
+        <div class="risk-item"><div class="risk-lbl" style="color:#f44336">Высокий</div><div style="font-size:12px;flex:1;margin-right:10px">Дети и пожилые люди</div><div class="risk-bar"><div class="risk-fill" style="width:85%;background:#f44336"></div></div></div>
+        <div class="risk-item"><div class="risk-lbl" style="color:#f44336">Высокий</div><div style="font-size:12px;flex:1;margin-right:10px">Астматики, респираторные</div><div class="risk-bar"><div class="risk-fill" style="width:90%;background:#f44336"></div></div></div>
+        <div class="risk-item"><div class="risk-lbl" style="color:#fb8c00">Средний</div><div style="font-size:12px;flex:1;margin-right:10px">Здоровые взрослые</div><div class="risk-bar"><div class="risk-fill" style="width:55%;background:#fb8c00"></div></div></div>
+        <div class="risk-item"><div class="risk-lbl" style="color:#43a047">Низкий</div><div style="font-size:12px;flex:1;margin-right:10px">Молодые (в помещении)</div><div class="risk-bar"><div class="risk-fill" style="width:25%;background:#43a047"></div></div></div>
+      </div>
+      <div class="elog">
+        <div class="elog-hdr">
+          <span>Журнал выбросов (последние 24ч)</span>
+          <span class="badge b-red" id="em-count-badge">3 события</span>
+        </div>
+        <div id="elog-list">
+          <div class="elog-item"><div class="elog-time">10:32 сегодня</div><div class="elog-dot" style="background:#f44336"></div><div>Выброс — Промышленная зона</div><div class="elog-delta" style="color:#f44336">↑ +45 AQI</div></div>
+          <div class="elog-item"><div class="elog-time">04:15 сегодня</div><div class="elog-dot" style="background:#fb8c00"></div><div>Умеренный выброс — Центр</div><div class="elog-delta" style="color:#fb8c00">↑ +28 AQI</div></div>
+          <div class="elog-item"><div class="elog-time">23:48 вчера</div><div class="elog-dot" style="background:#f44336"></div><div>Критический выброс — Запад</div><div class="elog-delta" style="color:#f44336">↑ +67 AQI</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /shell -->
+
+<!-- EMISSION OVERLAY -->
+<div id="emOverlay">
+  <div style="font-size:56px;margin-bottom:12px">⚡</div>
+  <div style="font-size:26px;font-weight:700;margin-bottom:8px;letter-spacing:-.5px">ВЫБРОС ОБНАРУЖЕН</div>
+  <div style="font-size:14px;opacity:.85;margin-bottom:4px" id="overlay-time"></div>
+  <div style="font-size:13px;opacity:.7">Данные обновлены. Рекомендуется оставаться в помещении.</div>
+  <button class="overlay-close" onclick="document.getElementById('emOverlay').classList.remove('show')">Закрыть ✕</button>
+</div>
+
+<script>
+// ── State ──
+let aqi=158,pm25=68.4,pm10=112.1,co=0.8,no2=14.2,so2=6.5,o3=34.9,zn=2.3,pb=0.4,nh3=12.1,h2s=3.8;
+let histData=[80,90,105,120,135,150,158,162,145,130,118,108,100,95,90,85,82,88,98,115,140,158,162,158];
+let emCount=3,nextEm=40+Math.floor(Math.random()*50),tick=0;
+let chart1=null,chart2=null;
+
+// ── Navigation ──
+function showPage(name,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(el)el.classList.add('active');
+  if(name==='history'&&!chart2)setTimeout(initChart2,80);
+}
+
+function switchTab(el){
+  document.querySelectorAll('.h-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── Colors ──
+function getColor(v){
+  if(v<=50)return'#43a047';if(v<=100)return'#f9a825';
+  if(v<=150)return'#fb8c00';if(v<=200)return'#f44336';
+  if(v<=300)return'#8e24aa';return'#7b1fa2';
+}
+function getStatus(v){
+  if(v<=50)return['Хороший','Качество воздуха удовлетворительное. Можно находиться на улице.'];
+  if(v<=100)return['Умеренный','Приемлемо. Чувствительным людям лучше ограничить активность на улице.'];
+  if(v<=150)return['Вредный для чувствительных','⚠️ Рекомендуется маска FFP2. Ограничьте активность на улице.'];
+  if(v<=200)return['Вредный','🚨 Наденьте маску! Ограничьте время на улице. Закройте окна.'];
+  if(v<=300)return['Очень вредный','🏠 Оставайтесь дома! Маска обязательна при выходе.'];
+  return['Опасный','🚨 ОСТАВАЙТЕСЬ ДОМА. При симптомах — вызовите врача.'];
+}
+function getRecs(v){
+  let r=[{e:'😷',t:'Носить маску',bg:'#ffebee'},{e:'🪟',t:'Закрыть окна',bg:'#e3f2fd'},{e:'💨',t:'Очиститель воздуха',bg:'#e8f5e9'}];
+  if(v>150)r.push({e:'🏠',t:'Оставаться дома',bg:'#fff3e0'});
+  if(v>200)r.push({e:'🚑',t:'Вызвать скорую при симптомах',bg:'#fce4ec'});
+  return r;
+}
+
+// ── Update UI ──
+function updateUI(){
+  const now=new Date();
+  const t=document.getElementById('last-time');
+  if(t)t.textContent=now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+  const aqiEl=document.getElementById('aqi-val');
+  if(aqiEl)aqiEl.textContent=Math.round(aqi);
+
+  const [st,desc]=getStatus(aqi);
+  const stEl=document.getElementById('status-txt');
+  if(stEl)stEl.textContent=st;
+  const descEl=document.getElementById('status-desc');
+  if(descEl)descEl.textContent=desc;
+
+  const c=getColor(aqi);
+  const arc=document.getElementById('aqi-arc');
+  if(arc){arc.style.stroke=c;arc.style.strokeDashoffset=264-(264*Math.min(aqi/300,1)*0.85);}
+
+  function set(id,v,dec=1){const el=document.getElementById(id);if(el)el.textContent=v.toFixed(dec);}
+  set('pm25-val',pm25);set('pm10-val',pm10);set('co-val',co);
+  set('no2-val',no2);set('so2-val',so2);set('o3-val',o3);
+  set('zn-val',zn);set('pb-val',pb,2);set('nh3-val',nh3);set('h2s-val',h2s);
+
+  const pb25=document.getElementById('pm25-bar');
+  if(pb25){pb25.style.width=Math.min(pm25/100*100,100)+'%';pb25.style.background=getColor(pm25*2.5);}
+  const pb10=document.getElementById('pm10-bar');
+  if(pb10){pb10.style.width=Math.min(pm10/200*100,100)+'%';pb10.style.background=getColor(pm10);}
+
+  const recEl=document.getElementById('rec-cards');
+  if(recEl)recEl.innerHTML=getRecs(aqi).map(r=>`<div class="rec-card"><div class="rec-ic" style="background:${r.bg};font-size:16px">${r.e}</div>${r.t}</div>`).join('');
+
+  const alertEl=document.getElementById('alert-area');
+  if(alertEl)alertEl.innerHTML=aqi>150?`<div class="alert-banner"><div class="alert-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 20h20L12 2z" stroke="#fff" stroke-width="2.2"/><path d="M12 9v5M12 16v1" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div><b>🚨 AQI ${Math.round(aqi)} — ${getStatus(aqi)[0]}. Наденьте маску и ограничьте время на улице.</b></div>`:'';
+
+  const hNote=document.getElementById('health-aqi-note');
+  if(hNote)hNote.textContent=`AQI ${Math.round(aqi)} — ${getStatus(aqi)[0]}. Ограничьте время пребывания на улице.`;
+
+  const mapAqi=document.getElementById('map-aqi1');
+  if(mapAqi)mapAqi.textContent=Math.round(aqi);
+
+  const hpm25=document.getElementById('h-pm25');
+  if(hpm25)hpm25.textContent=pm25.toFixed(1)+' мкг';
+  const hpm10=document.getElementById('h-pm10');
+  if(hpm10)hpm10.textContent=pm10.toFixed(1)+' мкг';
+
+  // Forecast
+  const fc=[{d:'Tomorrow',w:'Cloudy',v:162,c:'#f44336',lbl:'Unhealthy'},
+            {d:'Wednesday',w:'Partly Sunny',v:145,c:'#fb8c00',lbl:'Moderate'},
+            {d:'Thursday',w:'Windy',v:118,c:'#fb8c00',lbl:'Moderate'},
+            {d:'Friday',w:'Rain Showers',v:42,c:'#43a047',lbl:'Good'},
+            {d:'Saturday',w:'Clear',v:35,c:'#43a047',lbl:'Good'},
+            {d:'Sunday',w:'Sunny',v:88,c:'#f9a825',lbl:'Moderate'}];
+  const fcEl=document.getElementById('fc-list');
+  if(fcEl)fcEl.innerHTML=fc.map(f=>`<div class="fc-item"><div><div class="fc-day">${f.d}</div><div class="fc-weather">${f.w}</div></div><div style="text-align:right"><div class="fc-num" style="color:${f.c}">${f.v}</div><span style="font-size:10px;font-weight:700;color:${f.c}">${f.lbl.toUpperCase()}</span></div></div>`).join('');
+}
+
+// ── Charts ──
+function makeChartConfig(data){
+  const colors=data.map(v=>v>200?'#8e24aa':v>150?'#f44336':v>100?'#fb8c00':v>50?'#f9a825':'#43a047');
+  const labels=[];
+  for(let i=23;i>=0;i--){const d=new Date();d.setHours(d.getHours()-i);labels.push(d.getHours()+':00');}
+  return{type:'bar',data:{labels,datasets:[{data:[...data],backgroundColor:colors,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:9},maxRotation:45,autoSkip:true,maxTicksLimit:10},grid:{display:false}},
+              y:{min:0,max:400,ticks:{font:{size:9}},grid:{color:'rgba(0,0,0,.04)'}}}}};
+}
+function initChart(){
+  const c=document.getElementById('histChart');
+  if(!c||chart1)return;
+  chart1=new Chart(c,makeChartConfig(histData));
+}
+function initChart2(){
+  const c=document.getElementById('histChart2');
+  if(!c||chart2)return;
+  chart2=new Chart(c,makeChartConfig(histData));
+}
+function updateCharts(){
+  if(chart1){chart1.data.datasets[0].data=[...histData];chart1.data.datasets[0].backgroundColor=histData.map(v=>v>200?'#8e24aa':v>150?'#f44336':v>100?'#fb8c00':v>50?'#f9a825':'#43a047');chart1.update('none');}
+  if(chart2){chart2.data.datasets[0].data=[...histData];chart2.data.datasets[0].backgroundColor=histData.map(v=>v>200?'#8e24aa':v>150?'#f44336':v>100?'#fb8c00':v>50?'#f9a825':'#43a047');chart2.update('none');}
+}
+
+// ── Emission ──
+function triggerEmission(){
+  const spike=30+Math.floor(Math.random()*50);
+  aqi=Math.min(aqi+spike,350);pm25=Math.min(pm25*1.5,180);pm10=Math.min(pm10*1.4,300);
+  no2=Math.min(no2*1.3,80);so2=Math.min(so2*1.5,40);zn=Math.min(zn*1.4,10);h2s=Math.min(h2s*1.6,20);
+  emCount++;
+  const now=new Date();
+  const ts=now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  const ovTime=document.getElementById('overlay-time');
+  if(ovTime)ovTime.textContent=ts+' — '+now.toLocaleDateString('ru-RU');
+  document.getElementById('emOverlay').classList.add('show');
+  const badge=document.getElementById('em-count-badge');
+  if(badge)badge.textContent=emCount+' событ.';
+  const logList=document.getElementById('elog-list');
+  if(logList){
+    const div=document.createElement('div');
+    div.className='elog-item';
+    div.innerHTML=`<div class="elog-time">${ts} сегодня</div><div class="elog-dot" style="background:#f44336"></div><div>Выброс — Промышленная зона</div><div class="elog-delta" style="color:#f44336">↑ +${spike} AQI</div>`;
+    logList.insertBefore(div,logList.firstChild);
+  }
+  histData.push(Math.round(aqi));histData.shift();
+  updateCharts();
+  nextEm=40+Math.floor(Math.random()*60);
+  updateUI();
+}
+
+// ── Tick ──
+function fluctuate(){
+  tick++;
+  aqi+=(Math.random()-.48)*3;aqi=Math.max(30,Math.min(350,aqi));
+  pm25+=(Math.random()-.5)*1.5;pm25=Math.max(5,pm25);
+  pm10+=(Math.random()-.5)*2;pm10=Math.max(10,pm10);
+  no2+=(Math.random()-.5)*.5;so2+=(Math.random()-.5)*.3;
+  o3+=(Math.random()-.5)*.8;zn+=(Math.random()-.5)*.1;
+  nh3+=(Math.random()-.5)*.3;h2s+=(Math.random()-.5)*.2;
+  nextEm--;
+  if(nextEm<=0){triggerEmission();return;}
+  if(tick%12===0){histData.push(Math.round(aqi));histData.shift();updateCharts();}
+  updateUI();
+}
+
+// ── Init ──
+updateUI();
+setTimeout(initChart,200);
+setInterval(fluctuate,5000);
+</script>
+</body>
+</html>
